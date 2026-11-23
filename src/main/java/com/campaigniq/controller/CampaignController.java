@@ -7,11 +7,12 @@ import jakarta.validation.Valid;
 import com.campaigniq.dto.CampaignRequest;
 import com.campaigniq.dto.CampaignResponse;
 
+import org.hibernate.annotations.Filter;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import com.campaigniq.service.CampaignService;
-
+import com.campaigniq.CampaignStatus;
 
 @RestController
 @RequestMapping("/api/campaigns")
@@ -61,4 +62,13 @@ public class CampaignController {
     public void deleteCampaign(@PathVariable Long id) {
     	campaignService.deleteCampaign(id);
     }
+    
+ // FILTER CAMPAIGNS BY STATUS
+    @GetMapping("/filter")
+    public List<CampaignResponse> filterCampaignsByStatus(
+            @RequestParam CampaignStatus status) {
+
+        return campaignService.filterCampaignsByStatus(status);
+    }
+    		
 }

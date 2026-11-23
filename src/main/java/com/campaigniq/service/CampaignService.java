@@ -37,20 +37,10 @@ public class CampaignService {
 
         Campaign savedCampaign = campaignRepository.save(campaign);
 
-        CampaignResponse response = new CampaignResponse();
-
-        response.setId(savedCampaign.getId());
-        response.setCampaignName(savedCampaign.getCampaignName());
-        response.setDescription(savedCampaign.getDescription());
-        response.setBudget(savedCampaign.getBudget());
-        response.setStartDate(savedCampaign.getStartDate());
-        response.setEndDate(savedCampaign.getEndDate());
-        response.setStatus(savedCampaign.getStatus());
-
-        return response;
+        return mapToResponse(savedCampaign);
     }
 
-    // GET ALL CAMPAIGNS
+ // GET ALL CAMPAIGNS
     public List<CampaignResponse> getAllCampaigns() {
 
         List<Campaign> campaigns = campaignRepository.findAll();
@@ -58,18 +48,7 @@ public class CampaignService {
         List<CampaignResponse> responses = new ArrayList<>();
 
         for (Campaign campaign : campaigns) {
-
-            CampaignResponse response = new CampaignResponse();
-
-            response.setId(campaign.getId());
-            response.setCampaignName(campaign.getCampaignName());
-            response.setDescription(campaign.getDescription());
-            response.setBudget(campaign.getBudget());
-            response.setStartDate(campaign.getStartDate());
-            response.setEndDate(campaign.getEndDate());
-            response.setStatus(campaign.getStatus());
-
-            responses.add(response);
+            responses.add(mapToResponse(campaign));
         }
 
         return responses;
@@ -84,17 +63,7 @@ public class CampaignService {
                 "Campaign not found with the id: " + id
             ));
 
-        CampaignResponse response = new CampaignResponse();
-
-        response.setId(campaign.getId());
-        response.setCampaignName(campaign.getCampaignName());
-        response.setDescription(campaign.getDescription());
-        response.setBudget(campaign.getBudget());
-        response.setStartDate(campaign.getStartDate());
-        response.setEndDate(campaign.getEndDate());
-        response.setStatus(campaign.getStatus());
-
-        return response;
+        return mapToResponse(campaign);
     }
 
     // UPDATE CAMPAIGN
@@ -134,17 +103,7 @@ public class CampaignService {
 
         Campaign savedCampaign = campaignRepository.save(existingCampaign);
 
-        CampaignResponse response = new CampaignResponse();
-
-        response.setId(savedCampaign.getId());
-        response.setCampaignName(savedCampaign.getCampaignName());
-        response.setDescription(savedCampaign.getDescription());
-        response.setBudget(savedCampaign.getBudget());
-        response.setStartDate(savedCampaign.getStartDate());
-        response.setEndDate(savedCampaign.getEndDate());
-        response.setStatus(savedCampaign.getStatus());
-
-        return response;
+        return mapToResponse(savedCampaign);
     }
 
     // DELETE CAMPAIGN
@@ -161,54 +120,51 @@ public class CampaignService {
     
     
  // SEARCH CAMPAIGNS BY NAME
-public List<CampaignResponse> searchCampaigns(String name) {
+    public List<CampaignResponse> searchCampaigns(String name) {
 
-    List<Campaign> campaigns =
-            campaignRepository.findByCampaignNameContainingIgnoreCase(name);
+        List<Campaign> campaigns =
+                campaignRepository.findByCampaignNameContainingIgnoreCase(name);
 
-    List<CampaignResponse> responses = new ArrayList<>();
+        List<CampaignResponse> responses = new ArrayList<>();
 
-    for (Campaign campaign : campaigns) {
+        for (Campaign campaign : campaigns) {
+            responses.add(mapToResponse(campaign));
+        }
 
-        CampaignResponse response = new CampaignResponse();
-
-        response.setId(campaign.getId());
-        response.setCampaignName(campaign.getCampaignName());
-        response.setDescription(campaign.getDescription());
-        response.setBudget(campaign.getBudget());
-        response.setStartDate(campaign.getStartDate());
-        response.setEndDate(campaign.getEndDate());
-        response.setStatus(campaign.getStatus());
-
-        responses.add(response);
+        return responses;
     }
 
-    return responses;
+
+
+ // FILTER CAMPAIGNS BY STATUS
+    public List<CampaignResponse> filterCampaignsByStatus(CampaignStatus status) {
+
+        List<Campaign> campaigns = campaignRepository.findByStatus(status);
+
+        List<CampaignResponse> responses = new ArrayList<>();
+
+        for (Campaign campaign : campaigns) {
+            responses.add(mapToResponse(campaign));
+        }
+
+        return responses;
+    }
+    
+//CONVERT CAMPAIGN ENTITY TO RESPONSE DTO
+private CampaignResponse mapToResponse(Campaign campaign) {
+
+ CampaignResponse response = new CampaignResponse();
+
+ response.setId(campaign.getId());
+ response.setCampaignName(campaign.getCampaignName());
+ response.setDescription(campaign.getDescription());
+ response.setBudget(campaign.getBudget());
+ response.setStartDate(campaign.getStartDate());
+ response.setEndDate(campaign.getEndDate());
+ response.setStatus(campaign.getStatus());
+
+ return response;
 }
 
-public List<CampaignResponse> filterCampaignByStatus(CampaignStatus status){
-	
-	List<Campaign> campaigns = campaignRepository.findByStatus(status);
-	
-	List<CampaignResponse> responses = new ArrayList<>();
-	
-	for(Campaign campaign : campaigns) {
-		
-		CampaignResponse response = new CampaignResponse();
-		
-		response.setId(campaign.getId());
-		response.setCampaignName(campaign.getCampaignName());
-		response.setDescription(campaign.getDescription());
-		response.setBudget(campaign.getBudget());
-		response.setStartDate(campaign.getStartDate());
-		response.setEndDate(campaign.getEndDate());
-		response.setStatus(campaign.getStatus());
-		
-		responses.add(response);
-		
-		
-	}
-	return responses;
-}
 
 }
