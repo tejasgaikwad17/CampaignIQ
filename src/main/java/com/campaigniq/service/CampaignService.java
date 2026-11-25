@@ -8,6 +8,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import com.campaigniq.CampaignStatus;
 import com.campaigniq.dto.CampaignRequest;
 import com.campaigniq.dto.CampaignResponse;
@@ -77,7 +80,7 @@ public class CampaignService {
                 "Campaign not found with the id: " + id
             ));
 
-        // Validate campaign status transition
+        // Validate campaign status transition	
         CampaignStatus currentStatus = existingCampaign.getStatus();
         CampaignStatus newStatus = campaignRequest.getStatus();
 
@@ -150,6 +153,33 @@ public class CampaignService {
         return responses;
     }
     
+    
+// SEARCH CAMPAIGNS BY NAME AND STATUS
+public List<CampaignResponse> searchCampaigns(String name, CampaignStatus status){
+	
+	List<Campaign> campaigns;
+	
+	if(name != null && status != null) {
+		campaigns = campaignRepository. findByCampaignNameContainingIgnoreCaseAndStatus(name, status);
+	}
+	else if(name != null) {
+		campaigns = campaignRepository. findByCampaignNameContainingIgnoreCase(name);
+	}
+	else if(status != null) {
+		campaigns = campaignRepository.findByStatus(status);
+	}
+	else {
+		campaigns = campaignRepository.findAll();
+	}
+	
+	List<CampaignResponse> responses = new ArrayList<>();
+	
+	for(Campaign campaign : campaigns) {
+		responses.add(mapToResponse(campaign));
+	}
+	return responses;
+}
+    
 //CONVERT CAMPAIGN ENTITY TO RESPONSE DTO
 private CampaignResponse mapToResponse(Campaign campaign) {
 
@@ -164,6 +194,16 @@ private CampaignResponse mapToResponse(Campaign campaign) {
  response.setStatus(campaign.getStatus());
 
  return response;
+}
+
+//GET CAMPAIGNS WITH PAGINATION
+public Page<CampaignResponse> getCampaigns(Pageable pageable) {
+
+ Page<Campaign> campaigns = campaignRepository.findAll(pageable);
+ 
+ System.out.println("Sorting received: " + pageable.getSort());
+
+ return campaigns.map(this::mapToResponse);
 }
 
 
