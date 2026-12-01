@@ -80,6 +80,8 @@ public class CampaignController {
 
 @GetMapping("/page")
 public Page<CampaignResponse> getCampaigns(
+        @RequestParam(required = false) String name,
+        @RequestParam(required = false) CampaignStatus status,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "5") int size,
         @RequestParam(defaultValue = "id") String sortBy,
@@ -127,7 +129,7 @@ public Page<CampaignResponse> getCampaigns(
     // Create pagination
     Pageable pageable = PageRequest.of(page, size, sort);
 
-    return campaignService.getCampaigns(pageable);
+    return campaignService.searchCampaigns(name, status, pageable);
 }
 
     
