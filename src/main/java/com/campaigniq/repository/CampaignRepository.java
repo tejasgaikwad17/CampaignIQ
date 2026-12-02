@@ -16,12 +16,12 @@ public interface CampaignRepository extends
 JpaRepository<Campaign, Long>,
 JpaSpecificationExecutor<Campaign> {
 
-    List<Campaign> findByCampaignNameContainingIgnoreCase(String campaignName);
-    List<Campaign> findByStatus(CampaignStatus status);
-    
-    List<Campaign> findByCampaignNameContainingIgnoreCaseAndStatus(
-            String campaignName,
-            CampaignStatus status
-    );
+List<Campaign> findByCampaignNameContainingIgnoreCase(String campaignName);
 
+List<Campaign> findByStatus(CampaignStatus status);
+
+List<Campaign> findByCampaignNameContainingIgnoreCaseAndStatus(
+    String campaignName, CampaignStatus status);
+
+boolean existsByCampaignName(String campaignName);
 }
