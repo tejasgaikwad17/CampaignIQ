@@ -6,9 +6,6 @@ import org.springframework.context.annotation.Configuration;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.Contact;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.boot.CommandLineRunner;
 
 @Configuration
 public class OpenApiConfig {
@@ -26,14 +23,5 @@ public class OpenApiConfig {
                                 .email("support@campaigniq.com")
                         )
                 );
-    }
-    
-    @Bean
-    public CommandLineRunner checkOpenApiConfiguration() {
-        return args -> {
-            System.out.println("================================");
-            System.out.println("CampaignIQ OpenAPI Config Loaded!");
-            System.out.println("================================");
-        };
     }
 }
