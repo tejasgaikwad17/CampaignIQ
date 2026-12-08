@@ -30,12 +30,20 @@ import org.springframework.http.MediaType;
 import jakarta.persistence.EntityManager;
 
 import com.jayway.jsonpath.JsonPath;
+import org.springframework.security.test.context.support.WithMockUser;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
+import org.junit.jupiter.api.BeforeEach;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
+@WithMockUser(username = "integrationuser", roles = {"USER"})
 class CampaignIntegrationTest {
 
     @Autowired
@@ -47,6 +55,25 @@ class CampaignIntegrationTest {
     
     @Autowired
     private EntityManager entityManager;
+    
+    @Autowired
+    private WebApplicationContext context;
+    
+    @BeforeEach
+    void setupMockMvc() {
+
+        mockMvc = MockMvcBuilders
+                .webAppContextSetup(context)
+                .apply(SecurityMockMvcConfigurers.springSecurity())
+                .defaultRequest(
+                    get("/")
+                        .with(user("integrationuser").roles("USER"))
+                )
+                .build();
+        // Clean existing campaign data before each test
+        campaignRepository.deleteAll();
+        entityManager.flush();
+    }
 
     // 1. Test saving a campaign
     @Test
@@ -698,10 +725,11 @@ class CampaignIntegrationTest {
                 """;
 
         mockMvc.perform(
-                post("/api/campaigns")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(invalidJson)
-        )
+        	    post("/api/campaigns")
+        	        .with(user("integrationuser").roles("USER"))
+        	        .contentType(MediaType.APPLICATION_JSON)
+        	        .content(invalidJson)
+        	)
         .andExpect(status().isBadRequest());
 
     }
@@ -792,6 +820,7 @@ class CampaignIntegrationTest {
 
         mockMvc.perform(
                 post("/api/campaigns")
+                        .with(user("integrationuser").roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidJson)
         )
@@ -877,7 +906,7 @@ class CampaignIntegrationTest {
 
         // Create campaign with budget 30000
         Campaign campaign1 = new Campaign();
-        campaign1.setCampaignName("Low Budget Campaign");
+        campaign1.setCampaignName("Sorting Test - Low Budget Campaign");
         campaign1.setDescription("Testing sorting");
         campaign1.setBudget(new BigDecimal("30000"));
         campaign1.setStartDate(LocalDate.of(2026, 11, 10));
@@ -888,7 +917,7 @@ class CampaignIntegrationTest {
 
         // Create campaign with budget 90000
         Campaign campaign2 = new Campaign();
-        campaign2.setCampaignName("High Budget Campaign");
+        campaign2.setCampaignName("Sorting Test - High Budget Campaign");
         campaign2.setDescription("Testing sorting");
         campaign2.setBudget(new BigDecimal("90000"));
         campaign2.setStartDate(LocalDate.of(2026, 11, 10));
@@ -899,18 +928,22 @@ class CampaignIntegrationTest {
 
         // Request campaigns sorted by budget descending
         mockMvc.perform(
-                get("/api/campaigns/page")
-                        .param("page", "0")
-                        .param("size", "10")
-                        .param("sortBy", "budget")
-                        .param("direction", "desc")
-        )
+        	    get("/api/campaigns/page")
+        	        .with(user("integrationuser").roles("USER"))
+        	        .param("name", "Sorting Test")
+        	        .param("page", "0")
+        	        .param("size", "5")
+        	        .param("sortBy", "budget")
+        	        .param("direction", "desc")
+        	)
         .andExpect(status().isOk())
+        .andDo(print())
+        .andExpect(jsonPath("$.content.length()").value(2))
         .andExpect(jsonPath("$.content[0].campaignName")
-                .value("High Budget Campaign"))
+                .value("Sorting Test - High Budget Campaign"))
         .andExpect(jsonPath("$.content[0].budget").value(90000))
         .andExpect(jsonPath("$.content[1].campaignName")
-                .value("Low Budget Campaign"))
+                .value("Sorting Test - Low Budget Campaign"))
         .andExpect(jsonPath("$.content[1].budget").value(30000));
     }
     
@@ -1077,6 +1110,7 @@ class CampaignIntegrationTest {
 
         mockMvc.perform(
                 put("/api/campaigns/" + savedCampaign.getId())
+                        .with(user("integrationuser").roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson)
         )
@@ -1118,10 +1152,11 @@ class CampaignIntegrationTest {
                 """;
 
         mockMvc.perform(
-                put("/api/campaigns/" + savedCampaign.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(updateJson)
-        )
+        	    put("/api/campaigns/" + savedCampaign.getId())
+        	        .with(user("integrationuser").roles("USER"))
+        	        .contentType(MediaType.APPLICATION_JSON)
+        	        .content(updateJson)
+        	)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.description").value("Updated description"))
         .andExpect(jsonPath("$.budget").value(50000))
