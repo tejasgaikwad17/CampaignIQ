@@ -2,6 +2,7 @@
 package com.campaigniq.entity;
 
 import jakarta.persistence.*;
+import com.campaigniq.UserRole;
 
 @Entity
 @Table(name = "app_users")
@@ -19,6 +20,10 @@ public class AppUser {
 
     @Column(nullable = false)
     private String password;
+    
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role")
+    private UserRole role = UserRole.USER;
 
     public AppUser() {
     }
@@ -53,5 +58,13 @@ public class AppUser {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+    
+    public UserRole getRole() {
+        return role;
+    }
+
+    public void setRole(UserRole role) {
+        this.role = role;
     }
 }

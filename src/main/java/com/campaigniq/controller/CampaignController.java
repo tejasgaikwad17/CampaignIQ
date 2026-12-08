@@ -21,6 +21,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/campaigns")
@@ -72,6 +73,8 @@ public class CampaignController {
 	@ApiResponses(value = { @ApiResponse(responseCode = "200", description = "Campaign updated successfully"),
 			@ApiResponse(responseCode = "400", description = "Invalid campaign data or status transition"),
 			@ApiResponse(responseCode = "404", description = "Campaign not found") })
+	
+	@PreAuthorize("hasRole('ADMIN')")
 	@PutMapping("/{id:[0-9]+}")
 	public CampaignResponse updateCampaign(@PathVariable Long id, @Valid @RequestBody CampaignRequest campaignRequest) {
 
@@ -83,6 +86,7 @@ public class CampaignController {
 			@ApiResponse(responseCode = "404", description = "Campaign not found") })
 	@DeleteMapping("/{id:[0-9]+}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@PreAuthorize("hasRole('ADMIN')")
 	public void deleteCampaign(@PathVariable Long id) {
 		campaignService.deleteCampaign(id);
 	}
