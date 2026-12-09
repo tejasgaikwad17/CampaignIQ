@@ -38,6 +38,9 @@ import org.springframework.web.context.WebApplicationContext;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
 import org.junit.jupiter.api.BeforeEach;
+import com.campaigniq.UserRole;
+import com.campaigniq.entity.AppUser;
+import com.campaigniq.repository.AppUserRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -57,15 +60,65 @@ class CampaignIntegrationTest {
 
 	@Autowired
 	private WebApplicationContext context;
+	
+	@Autowired
+	private AppUserRepository appUserRepository;
+
+	private AppUser integrationUser;
+	private AppUser adminUser;
+	private AppUser anotherUser;
+	
 
 	@BeforeEach
 	void setupMockMvc() {
 
-		mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity())
-				.defaultRequest(get("/").with(user("integrationuser").roles("USER"))).build();
-		// Clean existing campaign data before each test
-		campaignRepository.deleteAll();
-		entityManager.flush();
+	    mockMvc = MockMvcBuilders
+	            .webAppContextSetup(context)
+	            .apply(SecurityMockMvcConfigurers.springSecurity())
+	            .defaultRequest(
+	                get("/")
+	                    .with(user("integrationuser").roles("USER"))
+	            )
+	            .build();
+
+	    // Delete existing campaigns first
+	    campaignRepository.deleteAll();
+	    entityManager.flush();
+
+	    // Delete existing users
+	    appUserRepository.deleteAll();
+	    entityManager.flush();
+
+	    // Create USER
+	    integrationUser = new AppUser();
+	    integrationUser.setUsername("integrationuser");
+	    integrationUser.setEmail("integration@test.com");
+	    integrationUser.setPassword("testpassword");
+	    integrationUser.setRole(UserRole.USER);
+
+	    integrationUser = appUserRepository.save(integrationUser);
+	    
+
+	    // Create ADMIN
+	    adminUser = new AppUser();
+	    adminUser.setUsername("admin");
+	    adminUser.setEmail("admin@test.com");
+	    adminUser.setPassword("testpassword");
+	    adminUser.setRole(UserRole.ADMIN);
+
+	    adminUser = appUserRepository.save(adminUser);
+	    
+
+	 // Create another USER
+	    anotherUser = new AppUser();
+	    anotherUser.setUsername("anotheruser");
+	    anotherUser.setEmail("another@test.com");
+	    anotherUser.setPassword("testpassword");
+	    anotherUser.setRole(UserRole.USER);
+
+	    anotherUser = appUserRepository.save(anotherUser);
+
+	    entityManager.flush();
 	}
 
 	// 1. Test saving a campaign
@@ -81,8 +134,8 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		Campaign savedCampaign = campaignRepository.save(campaign);
-
+		Campaign savedCampaign = saveCampaign(campaign);
+		
 		assertNotNull(savedCampaign.getId());
 
 		assertEquals("Integration Test Campaign", savedCampaign.getCampaignName());
@@ -101,7 +154,7 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		Campaign savedCampaign = campaignRepository.save(campaign);
+		Campaign savedCampaign = saveCampaign(campaign);
 
 		Campaign retrievedCampaign = campaignRepository.findById(savedCampaign.getId()).orElseThrow();
 
@@ -123,7 +176,7 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		Campaign savedCampaign = campaignRepository.save(campaign);
+		Campaign savedCampaign = saveCampaign(campaign);
 
 		savedCampaign.setCampaignName("Updated Campaign");
 		savedCampaign.setBudget(new BigDecimal("75000"));
@@ -150,7 +203,7 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		Campaign savedCampaign = campaignRepository.save(campaign);
+		Campaign savedCampaign = saveCampaign(campaign);
 
 		Long campaignId = savedCampaign.getId();
 
@@ -174,7 +227,7 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		campaignRepository.save(campaign);
+		saveCampaign(campaign);
 
 		List<Campaign> campaigns = campaignRepository.findByCampaignNameContainingIgnoreCase("summer");
 
@@ -196,7 +249,7 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		campaignRepository.save(campaign);
+		saveCampaign(campaign);
 
 		List<Campaign> campaigns = campaignRepository.findByStatus(CampaignStatus.ACTIVE);
 
@@ -218,7 +271,7 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		campaignRepository.save(campaign);
+		saveCampaign(campaign);
 
 		List<Campaign> campaigns = campaignRepository.findByCampaignNameContainingIgnoreCaseAndStatus("winter",
 				CampaignStatus.ACTIVE);
@@ -243,7 +296,7 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		campaignRepository.save(campaign);
+		saveCampaign(campaign);
 
 		List<Campaign> campaigns = campaignRepository.findAll(CampaignSpecification.hasCampaignName("specification")
 				.and(CampaignSpecification.hasStatus(CampaignStatus.ACTIVE)));
@@ -269,7 +322,7 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		Campaign savedCampaign = campaignRepository.save(campaign);
+		Campaign savedCampaign = saveCampaign(campaign);
 
 		Long campaignId = savedCampaign.getId();
 
@@ -345,7 +398,8 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		Campaign savedCampaign = campaignRepository.save(campaign);
+		Campaign savedCampaign = saveCampaign(campaign);
+		
 		Long campaignId = savedCampaign.getId();
 
 		// Delete campaign through API
@@ -399,7 +453,8 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.COMPLETED);
 
-		Campaign savedCampaign = campaignRepository.save(campaign);
+		Campaign savedCampaign = saveCampaign(campaign);
+		
 		Long campaignId = savedCampaign.getId();
 
 		// Try changing status to ACTIVE
@@ -438,7 +493,7 @@ class CampaignIntegrationTest {
 			campaign.setEndDate(LocalDate.of(2026, 11, 30));
 			campaign.setStatus(CampaignStatus.ACTIVE);
 
-			campaignRepository.save(campaign);
+			saveCampaign(campaign);
 		}
 
 		// Request the first page with 2 records
@@ -461,7 +516,7 @@ class CampaignIntegrationTest {
 		activeCampaign.setEndDate(LocalDate.of(2026, 11, 30));
 		activeCampaign.setStatus(CampaignStatus.ACTIVE);
 
-		campaignRepository.save(activeCampaign);
+		saveCampaign(activeCampaign);
 
 		// Create PAUSED campaign
 		Campaign pausedCampaign = new Campaign();
@@ -472,7 +527,7 @@ class CampaignIntegrationTest {
 		pausedCampaign.setEndDate(LocalDate.of(2026, 11, 30));
 		pausedCampaign.setStatus(CampaignStatus.PAUSED);
 
-		campaignRepository.save(pausedCampaign);
+		saveCampaign(pausedCampaign);
 
 		// Request only ACTIVE campaigns
 		mockMvc.perform(get("/api/campaigns/filter").param("status", "ACTIVE")).andExpect(status().isOk())
@@ -494,7 +549,7 @@ class CampaignIntegrationTest {
 		matchingCampaign.setEndDate(LocalDate.of(2026, 11, 30));
 		matchingCampaign.setStatus(CampaignStatus.ACTIVE);
 
-		campaignRepository.save(matchingCampaign);
+		saveCampaign(matchingCampaign);
 
 		// Create campaign with matching name but different status
 		Campaign pausedCampaign = new Campaign();
@@ -505,7 +560,7 @@ class CampaignIntegrationTest {
 		pausedCampaign.setEndDate(LocalDate.of(2026, 11, 30));
 		pausedCampaign.setStatus(CampaignStatus.PAUSED);
 
-		campaignRepository.save(pausedCampaign);
+		saveCampaign(pausedCampaign);
 
 		// Search by name and status
 		mockMvc.perform(get("/api/campaigns/search").param("name", "Summer").param("status", "ACTIVE"))
@@ -726,7 +781,7 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		campaignRepository.save(campaign);
+		saveCampaign(campaign);
 
 		// Search using lowercase letters
 		mockMvc.perform(get("/api/campaigns/search").param("name", "summer")).andExpect(status().isOk())
@@ -747,7 +802,7 @@ class CampaignIntegrationTest {
 		campaign1.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign1.setStatus(CampaignStatus.ACTIVE);
 
-		campaignRepository.save(campaign1);
+		saveCampaign(campaign1);
 
 		// Create campaign with budget 90000
 		Campaign campaign2 = new Campaign();
@@ -758,7 +813,7 @@ class CampaignIntegrationTest {
 		campaign2.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign2.setStatus(CampaignStatus.ACTIVE);
 
-		campaignRepository.save(campaign2);
+		saveCampaign(campaign2);
 
 		// Request campaigns sorted by budget descending
 		mockMvc.perform(
@@ -820,7 +875,8 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.ACTIVE);
 
-		Campaign savedCampaign = campaignRepository.save(campaign);
+		Campaign savedCampaign = saveCampaign(campaign);
+		
 		Long campaignId = savedCampaign.getId();
 
 		// Try updating with a negative budget
@@ -889,7 +945,7 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.CANCELLED);
 
-		Campaign savedCampaign = campaignRepository.save(campaign);
+		Campaign savedCampaign = saveCampaign(campaign);
 
 		String updateJson = """
 				{
@@ -929,7 +985,7 @@ class CampaignIntegrationTest {
 		campaign.setEndDate(LocalDate.of(2026, 11, 30));
 		campaign.setStatus(CampaignStatus.CANCELLED);
 
-		Campaign savedCampaign = campaignRepository.save(campaign);
+		Campaign savedCampaign = saveCampaign(campaign);
 
 		String updateJson = """
 				{
@@ -971,7 +1027,7 @@ class CampaignIntegrationTest {
 	    campaign.setEndDate(LocalDate.of(2026, 11, 30));
 	    campaign.setStatus(CampaignStatus.ACTIVE);
 
-	    Campaign savedCampaign = campaignRepository.save(campaign);
+	    Campaign savedCampaign = saveCampaign(campaign);
 
 	    String updatedJson = """
 	            {
@@ -1010,7 +1066,7 @@ class CampaignIntegrationTest {
 	    campaign.setEndDate(LocalDate.of(2026, 11, 30));
 	    campaign.setStatus(CampaignStatus.ACTIVE);
 
-	    Campaign savedCampaign = campaignRepository.save(campaign);
+	    Campaign savedCampaign = saveCampaign(campaign);
 
 	    mockMvc.perform(
 	            delete("/api/campaigns/" + savedCampaign.getId())
@@ -1019,6 +1075,13 @@ class CampaignIntegrationTest {
 	    .andExpect(status().isForbidden());
 
 	    assertTrue(campaignRepository.existsById(savedCampaign.getId()));
+	}
+	
+	private Campaign saveCampaign(Campaign campaign) {
+
+	    campaign.setCreatedBy(integrationUser);
+
+	    return campaignRepository.save(campaign);
 	}
 
 }

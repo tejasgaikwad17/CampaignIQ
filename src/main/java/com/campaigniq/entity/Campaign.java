@@ -10,6 +10,9 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 
 @Entity
 public class Campaign {
@@ -30,6 +33,10 @@ public class Campaign {
 
     @Enumerated(EnumType.STRING)
     private CampaignStatus status;
+    
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by", nullable = false)
+    private AppUser createdBy;
 
     // Getter and Setter for id
     public Long getId() {
@@ -91,5 +98,14 @@ public class Campaign {
 
     public void setStatus(CampaignStatus status) {
         this.status = status;
+    }
+    
+ // Getter and Setter for createdBy
+    public AppUser getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(AppUser createdBy) {
+        this.createdBy = createdBy;
     }
 }

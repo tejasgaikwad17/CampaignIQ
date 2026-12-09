@@ -16,183 +16,203 @@ import com.campaigniq.dto.CampaignResponse;
 import com.campaigniq.entity.Campaign;
 import com.campaigniq.repository.CampaignRepository;
 import com.campaigniq.specification.CampaignSpecification;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import com.campaigniq.entity.AppUser;
+import com.campaigniq.repository.AppUserRepository;
 
 @Service
 public class CampaignService {
 
-    private final CampaignRepository campaignRepository;
+	private final CampaignRepository campaignRepository;
+	private final AppUserRepository appUserRepository;
 
-    public CampaignService(CampaignRepository campaignRepository) {
-        this.campaignRepository = campaignRepository;
-    }
+	public CampaignService(CampaignRepository campaignRepository, AppUserRepository appUserRepository) {
 
-    // CREATE CAMPAIGN
-    public CampaignResponse createCampaign(CampaignRequest campaignRequest) {
+		this.campaignRepository = campaignRepository;
+		this.appUserRepository = appUserRepository;
+	}
 
-        Campaign campaign = new Campaign();
+	// CREATE CAMPAIGN
+	public CampaignResponse createCampaign(CampaignRequest campaignRequest) {
 
-        campaign.setCampaignName(campaignRequest.getCampaignName());
-        campaign.setDescription(campaignRequest.getDescription());
-        campaign.setBudget(campaignRequest.getBudget());
-        campaign.setStartDate(campaignRequest.getStartDate());
-        campaign.setEndDate(campaignRequest.getEndDate());
-        campaign.setStatus(campaignRequest.getStatus());
+		Campaign campaign = new Campaign();
+		campaign.setCreatedBy(getCurrentUser());
 
-        Campaign savedCampaign = campaignRepository.save(campaign);
+		campaign.setCampaignName(campaignRequest.getCampaignName());
+		campaign.setDescription(campaignRequest.getDescription());
+		campaign.setBudget(campaignRequest.getBudget());
+		campaign.setStartDate(campaignRequest.getStartDate());
+		campaign.setEndDate(campaignRequest.getEndDate());
+		campaign.setStatus(campaignRequest.getStatus());
 
-        return mapToResponse(savedCampaign);
-    }
+		Campaign savedCampaign = campaignRepository.save(campaign);
 
-    // GET ALL CAMPAIGNS
-    public List<CampaignResponse> getAllCampaigns() {
+		return mapToResponse(savedCampaign);
+	}
 
-        return campaignRepository.findAll()
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
-    }
+	// GET ALL CAMPAIGNS
+	public List<CampaignResponse> getAllCampaigns() {
 
-    // GET CAMPAIGN BY ID
-    public CampaignResponse getCampaignById(Long id) {
+	    AppUser currentUser = getCurrentUser();
 
-        Campaign campaign = campaignRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Campaign not found with the id: " + id
-                ));
+	    List<Campaign> campaigns;
 
-        return mapToResponse(campaign);
-    }
+	    if (currentUser.getRole() == com.campaigniq.UserRole.ADMIN) {
 
-    // UPDATE CAMPAIGN
-    public CampaignResponse updateCampaign(
-            Long id,
-            CampaignRequest campaignRequest) {
+	        campaigns = campaignRepository.findAll();
 
-        Campaign existingCampaign = campaignRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Campaign not found with the id: " + id
-                ));
+	    } else {
 
-        // Validate campaign status transition
-        CampaignStatus currentStatus = existingCampaign.getStatus();
-        CampaignStatus newStatus = campaignRequest.getStatus();
+	        campaigns = campaignRepository.findByCreatedBy(currentUser);
+	    }
 
-        if (currentStatus == CampaignStatus.COMPLETED ||
-                currentStatus == CampaignStatus.CANCELLED) {
+	    return campaigns.stream()
+	            .map(this::mapToResponse)
+	            .toList();
+	}
 
-            if (currentStatus != newStatus) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Cannot change campaign status from "
-                                + currentStatus + " to " + newStatus
-                );
-            }
-        }
+	// GET CAMPAIGN BY ID
+	public CampaignResponse getCampaignById(Long id) {
 
-        // Update campaign details
-        existingCampaign.setCampaignName(campaignRequest.getCampaignName());
-        existingCampaign.setDescription(campaignRequest.getDescription());
-        existingCampaign.setBudget(campaignRequest.getBudget());
-        existingCampaign.setStartDate(campaignRequest.getStartDate());
-        existingCampaign.setEndDate(campaignRequest.getEndDate());
-        existingCampaign.setStatus(campaignRequest.getStatus());
+	    AppUser currentUser = getCurrentUser();
 
-        Campaign savedCampaign = campaignRepository.save(existingCampaign);
+	    Campaign campaign;
 
-        return mapToResponse(savedCampaign);
-    }
+	    if (currentUser.getRole() == com.campaigniq.UserRole.ADMIN) {
 
-    // DELETE CAMPAIGN
-    public void deleteCampaign(Long id) {
+	        campaign = campaignRepository.findById(id)
+	                .orElseThrow(() -> new ResponseStatusException(
+	                        HttpStatus.NOT_FOUND,
+	                        "Campaign not found with the id: " + id
+	                ));
 
-        Campaign existingCampaign = campaignRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Campaign not found with the id: " + id
-                ));
+	    } else {
 
-        campaignRepository.delete(existingCampaign);
-    }
+	        campaign = campaignRepository.findById(id)
+	                .filter(c -> c.getCreatedBy().getId().equals(currentUser.getId()))
+	                .orElseThrow(() -> new ResponseStatusException(
+	                        HttpStatus.NOT_FOUND,
+	                        "Campaign not found with the id: " + id
+	                ));
+	    }
 
-    // FILTER CAMPAIGNS BY STATUS
-    public List<CampaignResponse> filterCampaignsByStatus(CampaignStatus status) {
+	    return mapToResponse(campaign);
+	}
 
-        return campaignRepository.findByStatus(status)
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
-    }
+	// UPDATE CAMPAIGN
+	public CampaignResponse updateCampaign(Long id, CampaignRequest campaignRequest) {
 
-    // SEARCH CAMPAIGNS BY NAME AND STATUS
-    public List<CampaignResponse> searchCampaigns(
-            String name,
-            CampaignStatus status) {
+		Campaign existingCampaign = campaignRepository.findById(id).orElseThrow(
+				() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found with the id: " + id));
 
-        List<Campaign> campaigns;
+		// Validate campaign status transition
+		CampaignStatus currentStatus = existingCampaign.getStatus();
+		CampaignStatus newStatus = campaignRequest.getStatus();
 
-        if (name != null && status != null) {
-            campaigns = campaignRepository
-                    .findByCampaignNameContainingIgnoreCaseAndStatus(name, status);
+		if (currentStatus == CampaignStatus.COMPLETED || currentStatus == CampaignStatus.CANCELLED) {
 
-        } else if (name != null) {
-            campaigns = campaignRepository
-                    .findByCampaignNameContainingIgnoreCase(name);
+			if (currentStatus != newStatus) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+						"Cannot change campaign status from " + currentStatus + " to " + newStatus);
+			}
+		}
 
-        } else if (status != null) {
-            campaigns = campaignRepository.findByStatus(status);
+		// Update campaign details
+		existingCampaign.setCampaignName(campaignRequest.getCampaignName());
+		existingCampaign.setDescription(campaignRequest.getDescription());
+		existingCampaign.setBudget(campaignRequest.getBudget());
+		existingCampaign.setStartDate(campaignRequest.getStartDate());
+		existingCampaign.setEndDate(campaignRequest.getEndDate());
+		existingCampaign.setStatus(campaignRequest.getStatus());
 
-        } else {
-            campaigns = campaignRepository.findAll();
-        }
+		Campaign savedCampaign = campaignRepository.save(existingCampaign);
 
-        return campaigns.stream()
-                .map(this::mapToResponse)
-                .toList();
-    }
+		return mapToResponse(savedCampaign);
+	}
 
-    // CONVERT CAMPAIGN ENTITY TO RESPONSE DTO
-    private CampaignResponse mapToResponse(Campaign campaign) {
+	// DELETE CAMPAIGN
+	public void deleteCampaign(Long id) {
 
-        CampaignResponse response = new CampaignResponse();
+		Campaign existingCampaign = campaignRepository.findById(id).orElseThrow(
+				() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found with the id: " + id));
 
-        response.setId(campaign.getId());
-        response.setCampaignName(campaign.getCampaignName());
-        response.setDescription(campaign.getDescription());
-        response.setBudget(campaign.getBudget());
-        response.setStartDate(campaign.getStartDate());
-        response.setEndDate(campaign.getEndDate());
-        response.setStatus(campaign.getStatus());
+		campaignRepository.delete(existingCampaign);
+	}
 
-        return response;
-    }
+	// FILTER CAMPAIGNS BY STATUS
+	public List<CampaignResponse> filterCampaignsByStatus(CampaignStatus status) {
 
-    // SEARCH + FILTER + PAGINATION + SORTING
-    public Page<CampaignResponse> searchCampaigns(
-            String name,
-            CampaignStatus status,
-            Pageable pageable) {
+		return campaignRepository.findByStatus(status).stream().map(this::mapToResponse).toList();
+	}
 
-        Specification<Campaign> specification = null;
+	// SEARCH CAMPAIGNS BY NAME AND STATUS
+	public List<CampaignResponse> searchCampaigns(String name, CampaignStatus status) {
 
-        if (name != null && !name.trim().isEmpty()) {
-            specification = CampaignSpecification.hasCampaignName(name.trim());
-        }
+		List<Campaign> campaigns;
 
-        if (status != null) {
-            Specification<Campaign> statusSpecification =
-                    CampaignSpecification.hasStatus(status);
+		if (name != null && status != null) {
+			campaigns = campaignRepository.findByCampaignNameContainingIgnoreCaseAndStatus(name, status);
 
-            specification = (specification == null)
-                    ? statusSpecification
-                    : specification.and(statusSpecification);
-        }
+		} else if (name != null) {
+			campaigns = campaignRepository.findByCampaignNameContainingIgnoreCase(name);
 
-        Page<Campaign> campaigns = (specification == null)
-                ? campaignRepository.findAll(pageable)
-                : campaignRepository.findAll(specification, pageable);
+		} else if (status != null) {
+			campaigns = campaignRepository.findByStatus(status);
 
-        return campaigns.map(this::mapToResponse);
-    }
+		} else {
+			campaigns = campaignRepository.findAll();
+		}
+
+		return campaigns.stream().map(this::mapToResponse).toList();
+	}
+
+	// CONVERT CAMPAIGN ENTITY TO RESPONSE DTO
+	private CampaignResponse mapToResponse(Campaign campaign) {
+
+		CampaignResponse response = new CampaignResponse();
+
+		response.setId(campaign.getId());
+		response.setCampaignName(campaign.getCampaignName());
+		response.setDescription(campaign.getDescription());
+		response.setBudget(campaign.getBudget());
+		response.setStartDate(campaign.getStartDate());
+		response.setEndDate(campaign.getEndDate());
+		response.setStatus(campaign.getStatus());
+
+		return response;
+	}
+
+	// SEARCH + FILTER + PAGINATION + SORTING
+	public Page<CampaignResponse> searchCampaigns(String name, CampaignStatus status, Pageable pageable) {
+
+		Specification<Campaign> specification = null;
+
+		if (name != null && !name.trim().isEmpty()) {
+			specification = CampaignSpecification.hasCampaignName(name.trim());
+		}
+
+		if (status != null) {
+			Specification<Campaign> statusSpecification = CampaignSpecification.hasStatus(status);
+
+			specification = (specification == null) ? statusSpecification : specification.and(statusSpecification);
+		}
+
+		Page<Campaign> campaigns = (specification == null) ? campaignRepository.findAll(pageable)
+				: campaignRepository.findAll(specification, pageable);
+
+		return campaigns.map(this::mapToResponse);
+	}
+
+	// GET CURRENTLY AUTHENTICATED USER
+	private AppUser getCurrentUser() {
+
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
+		String username = authentication.getName();
+
+		return appUserRepository.findByUsername(username).orElseThrow(
+				() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Authenticated user not found: " + username));
+	}
 }
