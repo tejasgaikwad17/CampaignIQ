@@ -1078,10 +1078,127 @@ class CampaignIntegrationTest {
 	}
 	
 	private Campaign saveCampaign(Campaign campaign) {
+	    return saveCampaign(campaign, integrationUser);
+	}
 
-	    campaign.setCreatedBy(integrationUser);
+	private Campaign saveCampaign(Campaign campaign, AppUser owner) {
+
+	    campaign.setCreatedBy(owner);
 
 	    return campaignRepository.save(campaign);
 	}
+	
+	// 41. Test that USER cannot access another USER's campaign
+	@Test
+	void testUserCannotAccessAnotherUsersCampaign() throws Exception {
 
+	    Campaign campaign = new Campaign();
+
+	    campaign.setCampaignName("Another User Campaign");
+	    campaign.setDescription("Testing campaign ownership");
+	    campaign.setBudget(new BigDecimal("50000"));
+	    campaign.setStartDate(LocalDate.of(2026, 11, 10));
+	    campaign.setEndDate(LocalDate.of(2026, 11, 30));
+	    campaign.setStatus(CampaignStatus.ACTIVE);
+
+	    // Create campaign owned by anotherUser
+	    Campaign savedCampaign = saveCampaign(campaign, anotherUser);
+
+	    // integrationUser tries to access anotherUser's campaign
+	    mockMvc.perform(
+	            get("/api/campaigns/" + savedCampaign.getId())
+	                    .with(user("integrationuser").roles("USER"))
+	    )
+	    .andExpect(status().isNotFound());
+	}
+	
+	// 42. Test that ADMIN can access another USER's campaign
+	@Test
+	void testAdminCanAccessAnotherUsersCampaign() throws Exception {
+
+	    Campaign campaign = new Campaign();
+
+	    campaign.setCampaignName("Another User Campaign");
+	    campaign.setDescription("Testing ADMIN campaign access");
+	    campaign.setBudget(new BigDecimal("50000"));
+	    campaign.setStartDate(LocalDate.of(2026, 11, 10));
+	    campaign.setEndDate(LocalDate.of(2026, 11, 30));
+	    campaign.setStatus(CampaignStatus.ACTIVE);
+
+	    // Create campaign owned by anotherUser
+	    Campaign savedCampaign = saveCampaign(campaign, anotherUser);
+
+	    // ADMIN accesses anotherUser's campaign
+	    mockMvc.perform(
+	            get("/api/campaigns/" + savedCampaign.getId())
+	                    .with(user("admin").roles("ADMIN"))
+	    )
+	    .andExpect(status().isOk())
+	    .andExpect(jsonPath("$.campaignName").value("Another User Campaign"));
+	}
+
+	// 43. Test that USER can see only their own campaigns
+	@Test
+	void testUserCanSeeOnlyOwnCampaigns() throws Exception {
+
+	    Campaign ownCampaign = new Campaign();
+	    ownCampaign.setCampaignName("My Own Campaign");
+	    ownCampaign.setDescription("Owned by integrationuser");
+	    ownCampaign.setBudget(new BigDecimal("50000"));
+	    ownCampaign.setStartDate(LocalDate.of(2026, 11, 10));
+	    ownCampaign.setEndDate(LocalDate.of(2026, 11, 30));
+	    ownCampaign.setStatus(CampaignStatus.ACTIVE);
+
+	    saveCampaign(ownCampaign);
+
+	    Campaign anotherCampaign = new Campaign();
+	    anotherCampaign.setCampaignName("Another User Campaign");
+	    anotherCampaign.setDescription("Owned by anotheruser");
+	    anotherCampaign.setBudget(new BigDecimal("60000"));
+	    anotherCampaign.setStartDate(LocalDate.of(2026, 11, 10));
+	    anotherCampaign.setEndDate(LocalDate.of(2026, 11, 30));
+	    anotherCampaign.setStatus(CampaignStatus.ACTIVE);
+
+	    saveCampaign(anotherCampaign, anotherUser);
+
+	    mockMvc.perform(
+	            get("/api/campaigns")
+	                    .with(user("integrationuser").roles("USER"))
+	    )
+	    .andExpect(status().isOk())
+	    .andExpect(jsonPath("$.length()").value(1))
+	    .andExpect(jsonPath("$[0].campaignName").value("My Own Campaign"));
+	}
+	
+	// 44. Test that ADMIN can see all users' campaigns
+	@Test
+	void testAdminCanSeeAllCampaigns() throws Exception {
+
+	    Campaign firstCampaign = new Campaign();
+	    firstCampaign.setCampaignName("Integration User Campaign");
+	    firstCampaign.setDescription("Owned by integrationuser");
+	    firstCampaign.setBudget(new BigDecimal("50000"));
+	    firstCampaign.setStartDate(LocalDate.of(2026, 11, 10));
+	    firstCampaign.setEndDate(LocalDate.of(2026, 11, 30));
+	    firstCampaign.setStatus(CampaignStatus.ACTIVE);
+
+	    saveCampaign(firstCampaign, integrationUser);
+
+	    Campaign secondCampaign = new Campaign();
+	    secondCampaign.setCampaignName("Another User Campaign");
+	    secondCampaign.setDescription("Owned by anotheruser");
+	    secondCampaign.setBudget(new BigDecimal("60000"));
+	    secondCampaign.setStartDate(LocalDate.of(2026, 11, 10));
+	    secondCampaign.setEndDate(LocalDate.of(2026, 11, 30));
+	    secondCampaign.setStatus(CampaignStatus.ACTIVE);
+
+	    saveCampaign(secondCampaign, anotherUser);
+
+	    mockMvc.perform(
+	            get("/api/campaigns")
+	                    .with(user("admin").roles("ADMIN"))
+	    )
+	    .andExpect(status().isOk())
+	    .andExpect(jsonPath("$.length()").value(2));
+	}
 }
