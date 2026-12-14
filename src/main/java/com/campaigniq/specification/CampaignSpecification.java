@@ -10,7 +10,7 @@ public class CampaignSpecification {
 
     public static Specification<Campaign> hasCampaignName(String name) {
 
-        return (root, query, criteriaBuilder) ->
+        return (root, criteriaQuery, criteriaBuilder) ->
                 criteriaBuilder.like(
                         criteriaBuilder.lower(root.get("campaignName")),
                         "%" + name.toLowerCase() + "%"
@@ -19,7 +19,7 @@ public class CampaignSpecification {
 
     public static Specification<Campaign> hasStatus(CampaignStatus status) {
 
-        return (root, query, criteriaBuilder) ->
+        return (root, criteriaQuery, criteriaBuilder) ->
                 criteriaBuilder.equal(
                         root.get("status"),
                         status

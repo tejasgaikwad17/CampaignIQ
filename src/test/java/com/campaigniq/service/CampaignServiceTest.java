@@ -1,10 +1,10 @@
 
 package com.campaigniq.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.when;
 
 import java.util.Optional;
+
+
 import static org.mockito.Mockito.when;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -42,17 +42,60 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
+import org.junit.jupiter.api.AfterEach;
+
+import com.campaigniq.UserRole;
+import com.campaigniq.entity.AppUser;
+import com.campaigniq.repository.AppUserRepository;
+
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import static org.mockito.ArgumentMatchers.eq;
+
 class CampaignServiceTest {
 
     @Mock
     private CampaignRepository campaignRepository;
+    
+    @Mock
+    private AppUserRepository appUserRepository;
 
     @InjectMocks
     private CampaignService campaignService;
 
+    private AppUser currentUser;
+
     @BeforeEach
     void setUp() {
+
         MockitoAnnotations.openMocks(this);
+
+        // Create a test user
+        currentUser = new AppUser();
+        currentUser.setId(1L);
+        currentUser.setUsername("testuser");
+        currentUser.setRole(UserRole.USER);
+
+        // Mock database user lookup
+        when(appUserRepository.findByUsername("testuser"))
+                .thenReturn(Optional.of(currentUser));
+
+        // Set authenticated user in Spring Security
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        "testuser",
+                        "password",
+                        java.util.List.of(
+                                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER")
+                        )
+                )
+        );
+    }
+    
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -68,6 +111,7 @@ class CampaignServiceTest {
         request.setStatus(CampaignStatus.ACTIVE);
 
         Campaign savedCampaign = new Campaign();
+        savedCampaign.setCreatedBy(currentUser);
         savedCampaign.setId(100L);
         savedCampaign.setCampaignName(request.getCampaignName());
         savedCampaign.setDescription(request.getDescription());
@@ -96,6 +140,7 @@ void getCampaignById_ShouldReturnCampaign() {
 
     // Arrange: Prepare a sample campaign
     Campaign campaign = new Campaign();
+    campaign.setCreatedBy(currentUser);
 
     campaign.setId(100L);
     campaign.setCampaignName("Summer Marketing Campaign");
@@ -278,29 +323,27 @@ void deleteCampaign_ShouldThrowExceptionWhenCampaignNotFound() {
 @Test
 void filterCampaignsByStatus_ShouldReturnMatchingCampaigns() {
 
-    // Arrange: Create two ACTIVE campaigns
     Campaign campaign1 = new Campaign();
     campaign1.setId(1L);
     campaign1.setCampaignName("Summer Campaign");
     campaign1.setStatus(CampaignStatus.ACTIVE);
+    campaign1.setCreatedBy(currentUser);
 
     Campaign campaign2 = new Campaign();
     campaign2.setId(2L);
     campaign2.setCampaignName("Winter Campaign");
     campaign2.setStatus(CampaignStatus.ACTIVE);
+    campaign2.setCreatedBy(currentUser);
 
-    when(campaignRepository.findByStatus(CampaignStatus.ACTIVE))
+    when(campaignRepository.findAll(any(Specification.class)))
             .thenReturn(List.of(campaign1, campaign2));
 
-    // Act: Filter campaigns
     List<CampaignResponse> responses =
             campaignService.filterCampaignsByStatus(CampaignStatus.ACTIVE);
 
-    // Assert: Verify results
     assertEquals(2, responses.size());
     assertEquals("Summer Campaign", responses.get(0).getCampaignName());
     assertEquals("Winter Campaign", responses.get(1).getCampaignName());
-
     assertEquals(CampaignStatus.ACTIVE, responses.get(0).getStatus());
     assertEquals(CampaignStatus.ACTIVE, responses.get(1).getStatus());
 }
@@ -310,9 +353,7 @@ void filterCampaignsByStatus_ShouldReturnMatchingCampaigns() {
 @Test
 void searchCampaigns_ShouldReturnMatchingCampaignsByNameAndStatus() {
 
-    // Arrange: Create a matching campaign
     Campaign campaign = new Campaign();
-
     campaign.setId(1L);
     campaign.setCampaignName("Summer Marketing Campaign");
     campaign.setDescription("Summer promotional campaign");
@@ -320,17 +361,14 @@ void searchCampaigns_ShouldReturnMatchingCampaignsByNameAndStatus() {
     campaign.setStartDate(LocalDate.of(2026, 12, 1));
     campaign.setEndDate(LocalDate.of(2026, 12, 31));
     campaign.setStatus(CampaignStatus.ACTIVE);
+    campaign.setCreatedBy(currentUser);
 
-    when(campaignRepository
-            .findByCampaignNameContainingIgnoreCaseAndStatus(
-                    "Summer", CampaignStatus.ACTIVE))
+    when(campaignRepository.findAll(any(Specification.class)))
             .thenReturn(List.of(campaign));
 
-    // Act: Search using name and status
     List<CampaignResponse> responses =
-            campaignService.searchCampaigns("Summer", CampaignStatus.ACTIVE );
+            campaignService.searchCampaigns("Summer", CampaignStatus.ACTIVE);
 
-    // Assert: Verify search results
     assertEquals(1, responses.size());
     assertEquals("Summer Marketing Campaign",
             responses.get(0).getCampaignName());
@@ -395,25 +433,24 @@ void searchCampaigns_ShouldReturnPaginatedAndSortedResults() {
 @Test
 void searchCampaigns_ShouldReturnAllCampaignsWhenNoFiltersProvided() {
 
-    // Arrange
     Campaign campaign = new Campaign();
     campaign.setId(1L);
     campaign.setCampaignName("Winter Marketing Campaign");
     campaign.setStatus(CampaignStatus.ACTIVE);
+    campaign.setCreatedBy(currentUser);
 
     Pageable pageable = PageRequest.of(0, 5);
 
     Page<Campaign> campaignPage =
             new PageImpl<>(List.of(campaign), pageable, 1);
 
-    when(campaignRepository.findAll(pageable))
+    when(campaignRepository.findAll(
+            any(Specification.class), eq(pageable)))
             .thenReturn(campaignPage);
 
-    // Act
     Page<CampaignResponse> response =
             campaignService.searchCampaigns(null, null, pageable);
 
-    // Assert
     assertEquals(1, response.getTotalElements());
     assertEquals("Winter Marketing Campaign",
             response.getContent().get(0).getCampaignName());

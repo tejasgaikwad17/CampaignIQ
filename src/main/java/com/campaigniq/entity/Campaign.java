@@ -1,6 +1,7 @@
 package com.campaigniq.entity;
 
 import java.math.BigDecimal;
+
 import com.campaigniq.CampaignStatus;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;

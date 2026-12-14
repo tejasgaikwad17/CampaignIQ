@@ -22,7 +22,7 @@ public class AppUser {
     private String password;
     
     @Enumerated(EnumType.STRING)
-    @Column(name = "role")
+    @Column(name = "role", nullable = false)
     private UserRole role = UserRole.USER;
 
     public AppUser() {
