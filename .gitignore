@@ -31,3 +31,21 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Environment and secrets ###
+.env
+.env.*
+!.env.example
+
+### Logs ###
+*.log
+logs/
+
+### Eclipse ###
+.metadata/
+bin/
+
+### OS files ###
+.DS_Store
+Thumbs.db
+desktop.ini
